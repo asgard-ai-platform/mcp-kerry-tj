@@ -1,16 +1,12 @@
 #!/usr/bin/env python3
-import sys
-import os
-
-# Import tool modules to trigger @mcp.tool() decorator registration.
-# TODO: Replace with your actual tool module imports.
-import tools.sample_tools  # noqa: F401
-
 from app import mcp
+
+import tools.edi_tools  # noqa: F401
+import tools.tracing_tools  # noqa: F401
 
 
 def main():
-    mcp.run()  # Default stdio transport
+    mcp.run()
 
 
 if __name__ == "__main__":

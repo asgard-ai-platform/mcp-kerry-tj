@@ -1,12 +1,16 @@
-"""REST API connector with retry, pagination, and rate limiting."""
+"""HTTP helpers for Kerry TJ JSON APIs (POST arrays, structured responses)."""
 
+from __future__ import annotations
+
+import json
 import time
+from typing import Any
+
 import requests
-from config.settings import get_headers, get_url, DEFAULT_PER_PAGE
 
 
 class ServiceAPIError(Exception):
-    """Custom exception for API errors."""
+    """Raised when raise_on_http_error is True and the response is not successful."""
 
     def __init__(self, status_code: int, message: str, endpoint: str = ""):
         self.status_code = status_code
@@ -15,35 +19,39 @@ class ServiceAPIError(Exception):
         super().__init__(f"[{status_code}] {endpoint}: {message}")
 
 
-def api_request(
+def _pick_response_headers(response: requests.Response) -> dict[str, str]:
+    """Subset of response headers useful for auth debugging."""
+    keys = ("WWW-Authenticate", "Content-Type", "Content-Length")
+    return {k: response.headers[k] for k in keys if k in response.headers}
+
+
+def json_request_with_result(
     method: str,
-    endpoint_key: str,
-    params: dict | None = None,
-    json_body: dict | None = None,
-    path_params: dict | None = None,
-    retries: int = 3,
+    url: str,
+    *,
+    headers: dict[str, str] | None = None,
+    params: dict[str, Any] | None = None,
+    json_body: dict[str, Any] | list[Any] | None = None,
     timeout: int = 60,
-) -> dict:
-    """Make an HTTP request with exponential backoff retry.
+    retries: int = 3,
+    raise_on_http_error: bool = False,
+) -> dict[str, Any]:
+    """Perform an HTTP request and return a structured dict (never raises on HTTP status).
 
     Args:
-        method: HTTP method (GET, POST, PUT, DELETE).
-        endpoint_key: Key from ENDPOINTS dict in settings.
+        method: HTTP verb (e.g. POST).
+        url: Full URL.
+        headers: Request headers.
         params: Query parameters.
-        json_body: JSON request body (for POST/PUT).
-        path_params: Path parameters for URL substitution.
-        retries: Number of retry attempts for transient errors.
-        timeout: Request timeout in seconds.
+        json_body: JSON serializable object (Kerry tracing uses a JSON array).
+        timeout: Per-request timeout in seconds.
+        retries: Retries for connection errors / timeouts only.
+        raise_on_http_error: If True, raises ServiceAPIError on HTTP >= 400.
 
     Returns:
-        Parsed JSON response as dict.
-
-    Raises:
-        ServiceAPIError: On non-transient HTTP errors.
+        Dict with status_code, ok, parsed json or body_text, and selected headers.
     """
-    url = get_url(endpoint_key, **(path_params or {}))
-    headers = get_headers()
-
+    last_error: str | None = None
     for attempt in range(retries):
         try:
             response = requests.request(
@@ -54,204 +62,48 @@ def api_request(
                 json=json_body,
                 timeout=timeout,
             )
-
-            if response.status_code >= 400:
-                raise ServiceAPIError(
-                    status_code=response.status_code,
-                    message=response.text[:500],
-                    endpoint=endpoint_key,
-                )
-
-            return response.json()
-
-        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+            break
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as e:
+            last_error = str(e)
             if attempt < retries - 1:
-                wait = 2**attempt
-                time.sleep(wait)
+                time.sleep(2**attempt)
             else:
-                raise ServiceAPIError(
-                    status_code=0,
-                    message="Request failed after all retries (timeout/connection error)",
-                    endpoint=endpoint_key,
-                )
+                err: dict[str, Any] = {
+                    "ok": False,
+                    "status_code": 0,
+                    "error": "request_failed",
+                    "message": last_error or str(e),
+                    "url": url,
+                }
+                if raise_on_http_error:
+                    raise ServiceAPIError(0, last_error or str(e), endpoint=url) from e
+                return err
+    result: dict[str, Any] = {
+        "ok": response.ok,
+        "status_code": response.status_code,
+        "url": url,
+        "response_headers": _pick_response_headers(response),
+    }
 
+    text = response.text
+    content_type = response.headers.get("Content-Type", "").lower()
+    parsed: Any = None
+    if "application/json" in content_type or text.strip().startswith(("{", "[")):
+        try:
+            parsed = response.json()
+        except json.JSONDecodeError:
+            parsed = None
+    if parsed is not None:
+        result["data"] = parsed
+    else:
+        result["body_text"] = text[:8000] if text else ""
 
-def api_get(
-    endpoint_key: str,
-    params: dict | None = None,
-    path_params: dict | None = None,
-    retries: int = 3,
-) -> dict:
-    """Convenience wrapper for GET requests."""
-    return api_request("GET", endpoint_key, params=params, path_params=path_params, retries=retries)
-
-
-def api_post(
-    endpoint_key: str,
-    json_body: dict | None = None,
-    params: dict | None = None,
-    path_params: dict | None = None,
-) -> dict:
-    """Convenience wrapper for POST requests."""
-    return api_request("POST", endpoint_key, params=params, json_body=json_body, path_params=path_params)
-
-
-def api_put(
-    endpoint_key: str,
-    json_body: dict | None = None,
-    params: dict | None = None,
-    path_params: dict | None = None,
-) -> dict:
-    """Convenience wrapper for PUT requests."""
-    return api_request("PUT", endpoint_key, params=params, json_body=json_body, path_params=path_params)
-
-
-def api_delete(
-    endpoint_key: str,
-    params: dict | None = None,
-    path_params: dict | None = None,
-) -> dict:
-    """Convenience wrapper for DELETE requests."""
-    return api_request("DELETE", endpoint_key, params=params, path_params=path_params)
-
-
-def fetch_all_pages(
-    endpoint_key: str,
-    params: dict | None = None,
-    path_params: dict | None = None,
-    max_pages: int = 100,
-    items_key: str = "items",
-    rate_limit_delay: float = 0.2,
-) -> list:
-    """Fetch all pages of a paginated endpoint (page-based).
-
-    Args:
-        endpoint_key: Key from ENDPOINTS dict.
-        params: Base query parameters.
-        path_params: Path parameters for URL substitution.
-        max_pages: Maximum number of pages to fetch.
-        items_key: Key in response JSON that contains the item list.
-        rate_limit_delay: Seconds to wait between page requests.
-
-    Returns:
-        Combined list of all items across pages.
-    """
-    all_items = []
-    params = dict(params or {})
-    params.setdefault("per_page", DEFAULT_PER_PAGE)
-
-    for page in range(1, max_pages + 1):
-        params["page"] = page
-        data = api_get(endpoint_key, params=params, path_params=path_params)
-
-        items = data.get(items_key, [])
-        if not items:
-            break
-
-        all_items.extend(items)
-
-        if len(items) < params["per_page"]:
-            break
-
-        if page < max_pages:
-            time.sleep(rate_limit_delay)
-
-    return all_items
-
-
-def fetch_all_pages_cursor(
-    endpoint_key: str,
-    params: dict | None = None,
-    path_params: dict | None = None,
-    max_pages: int = 100,
-    items_key: str = "items",
-    cursor_key: str = "next_cursor",
-    cursor_param: str = "cursor",
-    rate_limit_delay: float = 0.2,
-) -> list:
-    """Fetch all pages of a cursor-based paginated endpoint.
-
-    Args:
-        endpoint_key: Key from ENDPOINTS dict.
-        params: Base query parameters.
-        path_params: Path parameters for URL substitution.
-        max_pages: Maximum number of pages to fetch.
-        items_key: Key in response JSON that contains the item list.
-        cursor_key: Key in response JSON that contains the next cursor.
-        cursor_param: Query parameter name for the cursor.
-        rate_limit_delay: Seconds to wait between page requests.
-
-    Returns:
-        Combined list of all items across pages.
-    """
-    all_items = []
-    params = dict(params or {})
-    params.setdefault("per_page", DEFAULT_PER_PAGE)
-
-    for _ in range(max_pages):
-        data = api_get(endpoint_key, params=params, path_params=path_params)
-
-        items = data.get(items_key, [])
-        all_items.extend(items)
-
-        next_cursor = data.get(cursor_key)
-        if not next_cursor or not items:
-            break
-
-        params[cursor_param] = next_cursor
-        time.sleep(rate_limit_delay)
-
-    return all_items
-
-
-def fetch_all_pages_by_date_segments(
-    endpoint_key: str,
-    start_date: str,
-    end_date: str,
-    params: dict | None = None,
-    path_params: dict | None = None,
-    items_key: str = "items",
-    date_start_param: str = "created_after",
-    date_end_param: str = "created_before",
-    segment_days: int = 30,
-) -> list:
-    """Fetch large datasets by breaking into date segments.
-
-    Useful when APIs have result count limits (e.g., 10,000 max).
-
-    Args:
-        endpoint_key: Key from ENDPOINTS dict.
-        start_date: Start date (ISO format YYYY-MM-DD).
-        end_date: End date (ISO format YYYY-MM-DD).
-        params: Additional query parameters.
-        path_params: Path parameters for URL substitution.
-        items_key: Key in response JSON that contains the item list.
-        date_start_param: Query parameter name for start date.
-        date_end_param: Query parameter name for end date.
-        segment_days: Number of days per segment.
-
-    Returns:
-        Combined list of all items across date segments.
-    """
-    from datetime import datetime, timedelta
-
-    all_items = []
-    params = dict(params or {})
-
-    current = datetime.strptime(start_date, "%Y-%m-%d")
-    end = datetime.strptime(end_date, "%Y-%m-%d")
-
-    while current < end:
-        segment_end = min(current + timedelta(days=segment_days), end)
-
-        params[date_start_param] = current.strftime("%Y-%m-%d")
-        params[date_end_param] = segment_end.strftime("%Y-%m-%d")
-
-        items = fetch_all_pages(
-            endpoint_key, params=params, path_params=path_params, items_key=items_key
+    if raise_on_http_error and response.status_code >= 400:
+        msg = result.get("body_text") or str(result.get("data")) or response.reason
+        raise ServiceAPIError(
+            status_code=response.status_code,
+            message=msg[:500],
+            endpoint=url,
         )
-        all_items.extend(items)
 
-        current = segment_end
-
-    return all_items
+    return result

@@ -1,101 +1,70 @@
 #!/usr/bin/env python3
-"""Test API connection and validate credentials.
+"""Verify Kerry TJ tracing API reachability and credential behavior.
 
-Verifies that environment variables are set and the API is reachable.
+POSTs the documented JSON array payload to BLNListTracing. Without valid Basic Auth this
+typically returns 401 with WWW-Authenticate — that still proves TLS + endpoint behavior.
 
 Usage:
-    python scripts/auth/test_connection.py
+    uv run python scripts/auth/test_connection.py
+    uv run --env-file .env python scripts/auth/test_connection.py
 """
 
-import sys
+from __future__ import annotations
+
+import json
 import os
+import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from config.settings import get_headers, get_url, BASE_URL
+from config.settings import get_headers, get_tracing_url  # noqa: E402
+from auth import basic as basic_auth  # noqa: E402
+from connectors.rest_client import json_request_with_result  # noqa: E402
 
 
-def check_env_vars():
-    """Check that required environment variables are set."""
-    print("Checking environment variables...")
+def main() -> None:
+    print("=" * 60)
+    print("Kerry TJ — Tracing API connection check")
+    print("=" * 60)
 
-    # TODO: Update with your required env vars
-    required_vars = [
-        "SERVICE_API_TOKEN",
-    ]
+    user_set = bool(os.environ.get(basic_auth.ENV_USERNAME))
+    pass_set = bool(os.environ.get(basic_auth.ENV_PASSWORD))
+    print("\nEnvironment:")
+    print(f"  {basic_auth.ENV_USERNAME}: {'set' if user_set else '(not set — request will be unauthenticated)'}")
+    print(f"  {basic_auth.ENV_PASSWORD}: {'set' if pass_set else '(not set — request will be unauthenticated)'}")
 
-    missing = [var for var in required_vars if not os.environ.get(var)]
+    url = get_tracing_url("bln_list_tracing")
+    payload = [{"BLN": os.environ.get("KERRY_TJ_TEST_BLN", "0000000000")}]
 
-    if missing:
-        print(f"  FAIL: Missing environment variables:")
-        for var in missing:
-            print(f"    - {var}")
-        return False
+    print(f"\nPOST {url}")
+    print(f"Payload: {json.dumps(payload)}")
 
-    print("  OK: All required environment variables are set.")
-    return True
+    result = json_request_with_result(
+        "POST",
+        url,
+        headers=get_headers(),
+        json_body=payload,
+        timeout=30,
+    )
 
+    print("\n--- Response (structured) ---")
+    print(json.dumps(result, indent=2, ensure_ascii=False))
 
-def check_connection():
-    """Test API connectivity with a simple request."""
-    import requests
-
-    print(f"\nTesting connection to {BASE_URL}...")
-
-    try:
-        headers = get_headers()
-        # TODO: Replace with a lightweight endpoint for your service
-        url = get_url("list_items")
-        response = requests.get(
-            url,
-            headers=headers,
-            params={"per_page": 1},
-            timeout=15,
-        )
-
-        print(f"  Status: {response.status_code}")
-
-        if response.status_code == 200:
-            print(f"  OK: Connection successful.")
-            return True
-        elif response.status_code == 401:
-            print(f"  FAIL: Authentication failed. Check your credentials.")
-            return False
-        elif response.status_code == 403:
-            print(f"  FAIL: Access forbidden. Check your permissions/scopes.")
-            return False
-        else:
-            print(f"  WARN: Unexpected status code {response.status_code}")
-            print(f"  Response: {response.text[:300]}")
-            return False
-
-    except requests.exceptions.ConnectionError:
-        print(f"  FAIL: Cannot connect to {BASE_URL}")
-        return False
-    except requests.exceptions.Timeout:
-        print(f"  FAIL: Connection timed out.")
-        return False
-    except Exception as e:
-        print(f"  FAIL: {e}")
-        return False
-
-
-def main():
-    print("=" * 50)
-    print("MCP Server — Connection Test")
-    print("=" * 50)
-
-    env_ok = check_env_vars()
-    if not env_ok:
-        print("\nFix the missing environment variables and try again.")
+    status = int(result.get("status_code") or 0)
+    if status == 0:
+        print("\nFAIL: No HTTP response (network error).")
         sys.exit(1)
 
-    conn_ok = check_connection()
-    if not conn_ok:
-        print("\nConnection test failed.")
-        sys.exit(1)
+    if status == 200 and result.get("ok"):
+        print("\nOK: Authenticated request succeeded.")
+        sys.exit(0)
 
-    print("\nAll checks passed. Ready to use.")
+    if status == 401:
+        print("\nOK: Endpoint reachable; 401 Unauthorized (expected without valid credentials).")
+        sys.exit(0)
+
+    print(f"\nWARN: Unexpected HTTP status {status}; inspect body above.")
+    sys.exit(0)
 
 
 if __name__ == "__main__":

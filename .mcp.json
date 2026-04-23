@@ -1,12 +1,13 @@
 {
   "mcpServers": {
-    "{service}": {
+    "kerry-tj": {
       "command": "uv",
-      "args": ["run", "mcp-service"],
+      "args": ["run", "mcp-kerry-tj"],
       "cwd": "${PWD}",
       "env": {
         "PYTHONPATH": "${PWD}",
-        "SERVICE_API_TOKEN": "${SERVICE_API_TOKEN}"
+        "KERRY_TJ_USERNAME": "${KERRY_TJ_USERNAME}",
+        "KERRY_TJ_PASSWORD": "${KERRY_TJ_PASSWORD}"
       }
     }
   }

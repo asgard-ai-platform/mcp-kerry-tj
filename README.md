@@ -1,117 +1,71 @@
-# MCP Server Template
+# mcp-kerry-tj
 
-A reusable template for building [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) servers that expose AI-callable tools. Part of the [Asgard AI Platform](https://github.com/asgard-ai-platform) open-source ecosystem.
+[MCP](https://modelcontextprotocol.io/) server for **Kerry TJ** logistics: **BLN tracing** (`BLNListTracing`) and optional **EDI** `V2/Shipment` submission over **HTTPS** with **HTTP Basic Auth** and **JSON** bodies.
 
-[繁體中文](README.zh-TW.md)
+[繁體中文說明](README.zh-TW.md)
 
 ## Features
 
-- **stdio JSON-RPC 2.0** — Standard MCP transport protocol
-- **`@mcp.tool()` decorator** — Pydantic-typed tool registration
-- **Pluggable connectors** — REST, RSS, Scraper, MQTT, GraphQL
-- **Pluggable auth** — Bearer token, API key, OAuth 2.0, No auth
-- **E2E testing** — Live API test runner
-- **Claude Code integration** — `.mcp.json` auto-discovery + `CLAUDE.md`
+- **`trace_bln_list`** — POST `[{"BLN": "..."}]` to `https://KerryTracingEDI.kerrytj.com/api/Tracing/BLNListTracing` and return parsed JSON or structured error details (status, `WWW-Authenticate`, body).
+- **`create_shipment_v2`** — POST a JSON array of shipment objects to `https://api.kerrytj.com/EDIEntrance/V2/Shipment` (caller supplies Kerry-contracted fields).
+- **stdio JSON-RPC** — standard MCP transport (`FastMCP`).
+- **No secrets in git** — use `.env` locally (see `.env.example`).
 
-## How to Use This Template
-
-1. Click **"Use this template"** on GitHub (or fork this repo)
-2. Rename to `mcp-{your-service}` (e.g., `mcp-ecpay`)
-3. Run init script (see below)
-4. **Choose your connector** — keep the one you need in `connectors/`, delete the rest
-5. **Choose your auth** — keep the one you need in `auth/`, delete the rest
-6. **Configure** — update `config/settings.py` with your API endpoints
-7. **Build tools** — replace `tools/sample_tools.py` with your real tools
-
-## Quick Start
+## Quick start
 
 ```bash
-# Initialize project (replaces {service} placeholders)
-uv run --no-project python scripts/init.py
-
-# Setup
 uv sync
-
-# Configure credentials
 cp .env.example .env
-# Edit .env with your API credentials
+# Set KERRY_TJ_USERNAME and KERRY_TJ_PASSWORD when you have them
 
-# Test connection
-uv run --env-file .env python scripts/auth/test_connection.py
+# Live tracing check (401 without credentials is OK — proves reachability)
+uv run python scripts/auth/test_connection.py
 
-# Run server
 uv run --env-file .env python mcp_server.py
+# or:
+uv run mcp-kerry-tj
 ```
 
-## Project Structure
+## Configuration
+
+| Variable | Purpose |
+|----------|---------|
+| `KERRY_TJ_USERNAME` | Basic Auth username |
+| `KERRY_TJ_PASSWORD` | Basic Auth password |
+| `KERRY_TJ_TRACING_BASE_URL` | Override tracing host (default `https://KerryTracingEDI.kerrytj.com`) |
+| `KERRY_TJ_EDI_BASE_URL` | Override EDI base (default `https://api.kerrytj.com/EDIEntrance`) |
+| `KERRY_TJ_TEST_BLN` | BLN used by `scripts/auth/test_connection.py` (optional) |
+
+## Project layout
 
 ```
-mcp-{service}/
-├── app.py                  # MCPServer singleton
-├── mcp_server.py           # Entry point (stdio transport)
-├── config/settings.py      # API endpoints, URL builder, auth delegation
-├── connectors/             # Data source connectors (pick one)
-│   ├── rest_client.py      #   HTTP REST with retry + pagination
-│   ├── rss_client.py       #   RSS/Atom feed parser
-│   ├── scraper_client.py   #   Web scraper with BeautifulSoup
-│   ├── mqtt_client.py      #   MQTT for IoT/industrial
-│   └── graphql_client.py   #   GraphQL with relay pagination
-├── auth/                   # Authentication modules (pick one)
-│   ├── bearer.py           #   Bearer token
-│   ├── api_key.py          #   API key (header or query param)
-│   ├── oauth2.py           #   OAuth 2.0 client credentials
-│   └── none.py             #   No auth (public APIs)
-├── tools/                  # Your MCP tools
-│   └── sample_tools.py     #   Example tools (replace these)
-├── tests/test_all_tools.py # E2E test runner
-└── scripts/auth/test_connection.py
-```
-
-## Connectors
-
-| Connector | Use Case | Extra Dependencies |
-|-----------|----------|-------------------|
-| `rest_client.py` | REST APIs (majority of services) | None (uses `requests`) |
-| `rss_client.py` | RSS/Atom feeds (news, blogs) | `feedparser` |
-| `scraper_client.py` | Web scraping (forums, public pages) | `beautifulsoup4` |
-| `mqtt_client.py` | IoT/Industrial (MQTT brokers) | `paho-mqtt` |
-| `graphql_client.py` | GraphQL APIs (Meta, etc.) | None (uses `requests`) |
-
-## Auth Modules
-
-| Module | Pattern | Env Variables |
-|--------|---------|---------------|
-| `bearer.py` | `Authorization: Bearer <token>` | `SERVICE_API_TOKEN` |
-| `api_key.py` | Header or query param | `SERVICE_API_KEY` |
-| `oauth2.py` | Client credentials + auto-refresh | `SERVICE_CLIENT_ID`, `SERVICE_CLIENT_SECRET` |
-| `none.py` | No authentication | (none) |
-
-## Adding a Tool
-
-```python
-from app import mcp
-from pydantic import Field
-from connectors.rest_client import api_get
-
-@mcp.tool()
-def get_order(
-    order_id: str = Field(description="The order ID to look up"),
-) -> dict:
-    """Get details of a specific order."""
-    return api_get("order_detail", path_params={"order_id": order_id})
+mcp-kerry-tj/
+├── app.py                      # FastMCP instance
+├── mcp_server.py               # stdio entry + tool imports
+├── config/settings.py          # Kerry base URLs and paths
+├── auth/basic.py               # Basic Auth headers
+├── connectors/rest_client.py   # json_request_with_result
+├── tools/tracing_tools.py      # trace_bln_list
+├── tools/edi_tools.py          # create_shipment_v2
+├── scripts/auth/test_connection.py
+└── tests/
 ```
 
 ## Testing
 
 ```bash
-uv run python scripts/auth/test_connection.py   # Validate credentials
-uv run python tests/test_all_tools.py           # Run all tool E2E tests
+uv run python tests/test_all_tools.py
+uv sync --extra dev && uv run pytest
 ```
+
+## Claude / Cursor
+
+See `.mcp.json` for a sample `mcpServers` entry using `uv run mcp-kerry-tj`.
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT — see [LICENSE](LICENSE).
 
-## Part of the Asgard Ecosystem
+## Asgard ecosystem
 
-This template powers 63+ MCP servers connecting AI to real-world services across e-commerce, finance, government data, IoT, social media, and more. See the full [Asgard AI Platform](https://github.com/asgard-ai-platform).
+Part of the [Asgard AI Platform](https://github.com/asgard-ai-platform).

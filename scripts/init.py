@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Initialize the MCP server template by replacing {service} placeholders."""
+"""Optional placeholder replacer when forking the raw Asgard MCP template.
+
+The mcp-kerry-tj repository is already fully named and configured; running this
+script here is unnecessary.
+"""
 
 import re
 import sys
@@ -30,6 +34,11 @@ def apply(path: Path, replacements: list[tuple[str, str]], drop_todo: bool = Fal
 
 
 def main() -> None:
+    toml = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    if 'name = "mcp-kerry-tj"' in toml:
+        print("mcp-kerry-tj is already initialized; nothing to do.")
+        return
+
     service = prompt_service_name()
     service_title = service.replace("-", " ").title()
 

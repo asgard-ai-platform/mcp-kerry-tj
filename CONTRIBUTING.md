@@ -1,59 +1,42 @@
 # Contributing
 
-Thank you for contributing to this MCP Server!
+Thanks for helping improve the Kerry TJ MCP server.
 
 ## Setup
 
 ```bash
-git clone https://github.com/asgard-ai-platform/mcp-{service}.git
-cd mcp-{service}
-uv venv && source .venv/bin/activate
-uv pip install -e .
+git clone https://github.com/asgard-ai-platform/mcp-kerry-tj.git
+cd mcp-kerry-tj
+uv sync
+uv sync --extra dev
 cp .env.example .env
-# Edit .env with your credentials
+# Add KERRY_TJ_USERNAME / KERRY_TJ_PASSWORD when testing authenticated calls
 ```
 
-## Adding a New Tool
+## Adding a tool
 
-1. **Choose module**: Pick an existing file in `tools/` or create a new `tools/{domain}_tools.py`
-2. **Import helpers**: `from connectors.rest_client import api_get, fetch_all_pages`
-3. **Write the tool**:
-   ```python
-   from app import mcp
-   from pydantic import Field
+1. Add a function in `tools/` with `@mcp.tool()` and Pydantic `Field()` descriptions.
+2. Use `json_request_with_result` from `connectors/rest_client.py` and URLs from `config/settings.py`.
+3. Register the module from `mcp_server.py` with `import tools.your_module  # noqa: F401`.
+4. Extend `tests/test_unit_tracing.py` or add a new `tests/test_*.py` with mocks.
+5. Optionally add a live smoke step in `tests/test_all_tools.py`.
 
-   @mcp.tool()
-   def my_new_tool(
-       param: str = Field(description="What this param does"),
-   ) -> dict:
-       """What this tool does — shown in MCP tools/list."""
-       data = api_get("endpoint_key", path_params={"id": param})
-       return {"result": data}
-   ```
-4. **Register**: If you created a new module, add `import tools.{module}  # noqa: F401` in `mcp_server.py`
-5. **Test**: Add a test case in `tests/test_all_tools.py`
-6. **Verify**: Run `python tests/test_all_tools.py`
-
-## Code Conventions
+## Conventions
 
 - English for code, docstrings, and tool descriptions
-- Use connector helpers from `connectors/` — never call `requests` directly in tool functions
-- All tools return `dict`
-- Use Pydantic `Field()` for parameter descriptions
-- Only add dependencies that your connector type requires
+- Do not commit secrets; use `.env` locally (see `.env.example`)
+- All MCP tools return a `dict`
 
-## Testing
+## Tests
 
-All tests run against the live API:
 ```bash
-python scripts/auth/test_connection.py   # Validate credentials
-python tests/test_all_tools.py           # Run all tool tests
+uv run python scripts/auth/test_connection.py
+uv run python tests/test_all_tools.py
+uv run --extra dev pytest
 ```
 
-## Pull Requests
+## Pull requests
 
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feat/add-new-tool`
-3. Make your changes
-4. Run tests
-5. Submit a PR with a clear description
+1. Fork and create a branch
+2. Run tests locally
+3. Open a PR with a clear description of behavior and any API assumptions

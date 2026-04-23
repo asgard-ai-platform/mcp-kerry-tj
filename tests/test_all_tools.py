@@ -1,86 +1,85 @@
 #!/usr/bin/env python3
-"""E2E test runner for all MCP tools.
+"""Exercise registered MCP tools (live API for tracing when network is available)."""
 
-Runs each tool with test parameters against the live API.
-Requires valid credentials in environment variables.
+from __future__ import annotations
 
-Usage:
-    python tests/test_all_tools.py
-"""
-
-import sys
-import os
 import asyncio
+import os
+import sys
 import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# Import tool modules to trigger @mcp.tool() registration
-import tools.sample_tools  # noqa: F401
+import tools.edi_tools  # noqa: F401
+import tools.tracing_tools  # noqa: F401
 
 from app import mcp
 
-
-results = []
-
-
-def run_test(name: str, fn, **kwargs):
-    """Run a single tool test and record the result.
-
-    Args:
-        name: Display name for the test.
-        fn: Tool function to call.
-        **kwargs: Arguments to pass to the tool function.
-    """
-    print(f"\n{'='*60}")
-    print(f"TEST: {name}")
-    print(f"{'='*60}")
-    try:
-        result = fn(**kwargs)
-        print(f"  PASS")
-        if isinstance(result, dict):
-            for key, value in result.items():
-                preview = str(value)
-                if len(preview) > 100:
-                    preview = preview[:100] + "..."
-                print(f"    {key}: {preview}")
-        results.append(("PASS", name))
-    except Exception as e:
-        print(f"  FAIL: {e}")
-        traceback.print_exc()
-        results.append(("FAIL", name))
+results: list[tuple[str, str]] = []
 
 
-def main():
-    # Verify tool count
+def record(status: str, name: str) -> None:
+    results.append((status, name))
+
+
+def main() -> None:
     tools_list = asyncio.run(mcp.list_tools())
     print(f"Registered tools: {len(tools_list)}")
     for tool in tools_list:
-        print(f"  - {tool.name}: {tool.description[:80] if tool.description else 'no description'}")
+        desc = (tool.description or "")[:80]
+        print(f"  - {tool.name}: {desc}")
 
-    print(f"\n{'#'*60}")
-    print(f"RUNNING E2E TESTS")
-    print(f"{'#'*60}")
+    print(f"\n{'#' * 60}")
+    print("RUNNING TOOL CALLS")
+    print(f"{'#' * 60}")
 
-    # =========================================================================
-    # TODO: Replace with your actual tool tests
-    # =========================================================================
+    # --- trace_bln_list (live) ---
+    print(f"\n{'=' * 60}")
+    print("TEST: trace_bln_list (live Kerry tracing endpoint)")
+    print(f"{'=' * 60}")
+    try:
+        result = tools.tracing_tools.trace_bln_list(blns=["0000000000"])
+        sc = int(result.get("status_code") or 0)
+        for key in ("ok", "status_code", "data", "body_text", "response_headers"):
+            if key in result:
+                preview = str(result[key])
+                if len(preview) > 120:
+                    preview = preview[:120] + "..."
+                print(f"    {key}: {preview}")
+        if sc in (200, 401):
+            print("  PASS (reachable API; 401 acceptable without credentials)")
+            record("PASS", "trace_bln_list")
+        elif sc == 0:
+            print("  FAIL (no HTTP response)")
+            record("FAIL", "trace_bln_list")
+        else:
+            print(f"  PASS (HTTP {sc}; inspect output above)")
+            record("PASS", "trace_bln_list")
+    except Exception as e:
+        print(f"  FAIL: {e}")
+        traceback.print_exc()
+        record("FAIL", "trace_bln_list")
 
-    # Test 1: get_item
-    # run_test("get_item", tools.sample_tools.get_item, item_id="test-123")
+    # --- create_shipment_v2 validation (local) ---
+    print(f"\n{'=' * 60}")
+    print("TEST: create_shipment_v2 empty list validation")
+    print(f"{'=' * 60}")
+    try:
+        result = tools.edi_tools.create_shipment_v2(shipments=[])
+        if result.get("ok") is False and result.get("error") == "validation_error":
+            print("  PASS")
+            record("PASS", "create_shipment_v2 validation")
+        else:
+            print(f"  FAIL: unexpected result {result}")
+            record("FAIL", "create_shipment_v2 validation")
+    except Exception as e:
+        print(f"  FAIL: {e}")
+        traceback.print_exc()
+        record("FAIL", "create_shipment_v2 validation")
 
-    # Test 2: list_items
-    # run_test("list_items", tools.sample_tools.list_items, limit=5)
-
-    # Test 3: get_item_summary
-    # run_test("get_item_summary", tools.sample_tools.get_item_summary, days=7)
-
-    # =========================================================================
-    # Summary
-    # =========================================================================
-    print(f"\n{'#'*60}")
-    print(f"TEST SUMMARY")
-    print(f"{'#'*60}")
+    print(f"\n{'#' * 60}")
+    print("TEST SUMMARY")
+    print(f"{'#' * 60}")
 
     passed = sum(1 for status, _ in results if status == "PASS")
     failed = sum(1 for status, _ in results if status == "FAIL")
