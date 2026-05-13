@@ -12,6 +12,10 @@ An MCP server for **Kerry TJ** logistics, exposing BLN tracing and EDI shipment 
 
 [繁體中文](README.zh-TW.md)
 
+## Status
+
+- **Vendor test credentials pending** — this MCP is still waiting for vendor-issued test credentials and has not yet been fully tested end-to-end.
+
 ## Features
 
 - **Two MCP tools** — BLN tracing and `V2/Shipment` submission
