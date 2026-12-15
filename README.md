@@ -3,20 +3,16 @@
 [![PyPI version](https://img.shields.io/pypi/v/mcp-kerry-tj)](https://pypi.org/project/mcp-kerry-tj/)
 [![Python](https://img.shields.io/pypi/pyversions/mcp-kerry-tj)](https://pypi.org/project/mcp-kerry-tj/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![MCP](https://img.shields.io/badge/MCP-compatible-blue)](https://modelcontextprotocol.io/)
 [![GitHub stars](https://img.shields.io/github/stars/asgard-ai-platform/mcp-kerry-tj)](https://github.com/asgard-ai-platform/mcp-kerry-tj/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/asgard-ai-platform/mcp-kerry-tj)](https://github.com/asgard-ai-platform/mcp-kerry-tj/issues)
 [![GitHub last commit](https://img.shields.io/github/last-commit/asgard-ai-platform/mcp-kerry-tj)](https://github.com/asgard-ai-platform/mcp-kerry-tj/commits/main)
-
-An MCP server for **Kerry TJ** logistics, exposing BLN tracing and EDI shipment submission over [Model Context Protocol (MCP)](https://modelcontextprotocol.io/).
+[![MCP](https://img.shields.io/badge/MCP-compatible-blue)](https://modelcontextprotocol.io/)
 
 [繁體中文](README.zh-TW.md)
 
-## Status
+An MCP server for **Kerry TJ** logistics, exposing BLN tracing and EDI shipment submission over [Model Context Protocol (MCP)](https://modelcontextprotocol.io/).
 
-- **Vendor test credentials pending** — this MCP is still waiting for vendor-issued test credentials and has not yet been fully tested end-to-end.
-
-## Features
+## What This Does
 
 - **Two MCP tools** — BLN tracing and `V2/Shipment` submission
 - **stdio JSON-RPC 2.0** — standard MCP transport protocol
@@ -25,38 +21,39 @@ An MCP server for **Kerry TJ** logistics, exposing BLN tracing and EDI shipment 
 - **Live tracing reachability check** — `401 Unauthorized` is treated as a useful success signal when credentials are absent
 - **Thin wrapper design** — tool payloads stay close to Kerry's documented JSON contracts
 
-## Available Tools
+## Status
 
-| Tool | Description |
-|---|---|
-| `trace_bln_list` | POST `[{"BLN": "..."}, ...]` to Kerry's `BLNListTracing` endpoint. Returns parsed JSON on success or structured HTTP error details (`status_code`, `body_text`, `response_headers`) on auth and other failures. |
-| `create_shipment_v2` | POST a JSON array of shipment objects to Kerry's EDI `V2/Shipment` endpoint. The caller must provide a schema that matches the fields contracted with Kerry. |
+- **Vendor test credentials pending** — this MCP is still waiting for vendor-issued test credentials and has not yet been fully tested end-to-end.
 
-## Requirements
+## Quick Start
+
+### Install
+
+This package is not yet published on PyPI, so the commands below install directly from GitHub.
+
+**Requirements**
 
 - Python `3.10+`
 - One of: [`uv`](https://github.com/astral-sh/uv) (recommended) or `pip`
 - Kerry TJ credentials for authenticated tracing / EDI (`KERRY_TJ_USERNAME`, `KERRY_TJ_PASSWORD`)
 
-## Installation
-
-### Option 1 — `uvx` (no install, runs on demand)
+#### Option 1 — `uvx` (no install, runs on demand)
 
 ```bash
-uvx mcp-kerry-tj
+uvx --from git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git mcp-kerry-tj
 ```
 
-### Option 2 — `pip` / `uv pip`
+#### Option 2 — `pip` / `uv pip`
 
 ```bash
-pip install mcp-kerry-tj
+pip install git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git
 # or
-uv pip install mcp-kerry-tj
+uv pip install git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git
 ```
 
 After install, the `mcp-kerry-tj` console script is available.
 
-### Option 3 — From source
+#### Option 3 — From source
 
 ```bash
 git clone https://github.com/asgard-ai-platform/mcp-kerry-tj.git
@@ -66,33 +63,9 @@ cp .env.example .env
 uv run --env-file .env mcp-kerry-tj
 ```
 
-## Usage
-
 The server speaks MCP over stdio. Add it to your client of choice:
 
-### Claude Desktop
-
-`~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
-or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
-
-```json
-{
-  "mcpServers": {
-    "kerry-tj": {
-      "command": "uvx",
-      "args": ["mcp-kerry-tj"],
-      "env": {
-        "KERRY_TJ_USERNAME": "your_username",
-        "KERRY_TJ_PASSWORD": "your_password",
-        "KERRY_TJ_TRACING_BASE_URL": "https://KerryTracingEDI.kerrytj.com",
-        "KERRY_TJ_EDI_BASE_URL": "https://api.kerrytj.com/EDIEntrance"
-      }
-    }
-  }
-}
-```
-
-### Claude Code
+### Use with Claude Code
 
 Add to your project's `.mcp.json`:
 
@@ -115,7 +88,29 @@ Add to your project's `.mcp.json`:
 }
 ```
 
-### Cursor
+### Use with Claude Desktop
+
+`~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
+or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
+
+```json
+{
+  "mcpServers": {
+    "kerry-tj": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git", "mcp-kerry-tj"],
+      "env": {
+        "KERRY_TJ_USERNAME": "your_username",
+        "KERRY_TJ_PASSWORD": "your_password",
+        "KERRY_TJ_TRACING_BASE_URL": "https://KerryTracingEDI.kerrytj.com",
+        "KERRY_TJ_EDI_BASE_URL": "https://api.kerrytj.com/EDIEntrance"
+      }
+    }
+  }
+}
+```
+
+### Use with Cursor
 
 `~/.cursor/mcp.json`:
 
@@ -124,7 +119,7 @@ Add to your project's `.mcp.json`:
   "mcpServers": {
     "kerry-tj": {
       "command": "uvx",
-      "args": ["mcp-kerry-tj"],
+      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git", "mcp-kerry-tj"],
       "env": {
         "KERRY_TJ_USERNAME": "your_username",
         "KERRY_TJ_PASSWORD": "your_password"
@@ -151,7 +146,7 @@ MCP servers are launched by the MCP client (Claude Desktop, Claude Code, Cursor)
   "mcpServers": {
     "kerry-tj": {
       "command": "uvx",
-      "args": ["mcp-kerry-tj"],
+      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git", "mcp-kerry-tj"],
       "env": {
         "KERRY_TJ_USERNAME": "your_username",
         "KERRY_TJ_PASSWORD": "your_password"
@@ -162,6 +157,13 @@ MCP servers are launched by the MCP client (Claude Desktop, Claude Code, Cursor)
 ```
 
 Apply this to whichever client config you use (`claude_desktop_config.json`, `.mcp.json`, or `~/.cursor/mcp.json`). Restart the client after editing.
+
+## Tools (2)
+
+| Tool | Description |
+|---|---|
+| `trace_bln_list` | POST `[{"BLN": "..."}, ...]` to Kerry's `BLNListTracing` endpoint. Returns parsed JSON on success or structured HTTP error details (`status_code`, `body_text`, `response_headers`) on auth and other failures. |
+| `create_shipment_v2` | POST a JSON array of shipment objects to Kerry's EDI `V2/Shipment` endpoint. The caller must provide a schema that matches the fields contracted with Kerry. |
 
 ## Example Tool Usage
 
