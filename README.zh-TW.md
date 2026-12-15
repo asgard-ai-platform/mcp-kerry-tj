@@ -25,38 +25,35 @@
 - **即時追蹤可達性檢查** — 在尚未接好帳密時，`401 Unauthorized` 仍可視為有價值的成功訊號
 - **薄包裝設計** — tool payload 盡量貼近 Kerry 官方 JSON 契約
 
-## 可用工具
+## 快速開始
 
-| 工具 | 說明 |
-|---|---|
-| `trace_bln_list` | 對 Kerry 的 `BLNListTracing` 端點送出 `[{"BLN": "..."}, ...]`。成功時回傳解析後 JSON；失敗時回傳結構化 HTTP 錯誤細節（`status_code`、`body_text`、`response_headers`）。 |
-| `create_shipment_v2` | 對 Kerry EDI `V2/Shipment` 送出 shipment 物件陣列。呼叫者需提供符合貴司與 Kerry 約定欄位的 schema。 |
+### 安裝
 
-## 環境需求
+本套件尚未發布到 PyPI，以下指令皆直接由 GitHub 安裝。
+
+**環境需求**
 
 - Python `3.10+`
-- [`uv`](https://github.com/astral-sh/uv)（建議）或 `pip`
-- 需具備 Kerry TJ 帳密才能做 authenticated tracing / EDI（`KERRY_TJ_USERNAME`、`KERRY_TJ_PASSWORD`）
+- [`uv`](https://github.com/astral-sh/uv)（建議）或 `pip` 擇一
+- 用於驗證貨態追蹤 / EDI 的嘉里大榮憑證（`KERRY_TJ_USERNAME`、`KERRY_TJ_PASSWORD`）
 
-## 安裝
-
-### 方式 1 — `uvx`（不安裝，按需執行）
+#### 方式 1 — `uvx`（不安裝，按需執行）
 
 ```bash
-uvx mcp-kerry-tj
+uvx --from git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git mcp-kerry-tj
 ```
 
-### 方式 2 — `pip` / `uv pip`
+#### 方式 2 — `pip` / `uv pip`
 
 ```bash
-pip install mcp-kerry-tj
-# 或
-uv pip install mcp-kerry-tj
+pip install git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git
+# or
+uv pip install git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git
 ```
 
-安裝後可直接使用 `mcp-kerry-tj` 指令。
+安裝後即可使用 `mcp-kerry-tj` 指令。
 
-### 方式 3 — 由原始碼安裝
+#### 方式 3 — 由原始碼安裝
 
 ```bash
 git clone https://github.com/asgard-ai-platform/mcp-kerry-tj.git
@@ -66,35 +63,11 @@ cp .env.example .env
 uv run --env-file .env mcp-kerry-tj
 ```
 
-## 使用方式
+伺服器透過 stdio 走 MCP 協定，請依你使用的 client 加入設定：
 
-伺服器透過 stdio 走 MCP 協定，依你的 client 加入設定：
+### 搭配 Claude Code 使用
 
-### Claude Desktop
-
-`~/Library/Application Support/Claude/claude_desktop_config.json`（macOS）
-或 `%APPDATA%\Claude\claude_desktop_config.json`（Windows）：
-
-```json
-{
-  "mcpServers": {
-    "kerry-tj": {
-      "command": "uvx",
-      "args": ["mcp-kerry-tj"],
-      "env": {
-        "KERRY_TJ_USERNAME": "your_username",
-        "KERRY_TJ_PASSWORD": "your_password",
-        "KERRY_TJ_TRACING_BASE_URL": "https://KerryTracingEDI.kerrytj.com",
-        "KERRY_TJ_EDI_BASE_URL": "https://api.kerrytj.com/EDIEntrance"
-      }
-    }
-  }
-}
-```
-
-### Claude Code
-
-加入專案 `.mcp.json`：
+加入專案的 `.mcp.json`：
 
 ```json
 {
@@ -115,7 +88,29 @@ uv run --env-file .env mcp-kerry-tj
 }
 ```
 
-### Cursor
+### 搭配 Claude Desktop 使用
+
+`~/Library/Application Support/Claude/claude_desktop_config.json`（macOS）
+或 `%APPDATA%\Claude\claude_desktop_config.json`（Windows）：
+
+```json
+{
+  "mcpServers": {
+    "kerry-tj": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git", "mcp-kerry-tj"],
+      "env": {
+        "KERRY_TJ_USERNAME": "your_username",
+        "KERRY_TJ_PASSWORD": "your_password",
+        "KERRY_TJ_TRACING_BASE_URL": "https://KerryTracingEDI.kerrytj.com",
+        "KERRY_TJ_EDI_BASE_URL": "https://api.kerrytj.com/EDIEntrance"
+      }
+    }
+  }
+}
+```
+
+### 搭配 Cursor 使用
 
 `~/.cursor/mcp.json`：
 
@@ -124,7 +119,7 @@ uv run --env-file .env mcp-kerry-tj
   "mcpServers": {
     "kerry-tj": {
       "command": "uvx",
-      "args": ["mcp-kerry-tj"],
+      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git", "mcp-kerry-tj"],
       "env": {
         "KERRY_TJ_USERNAME": "your_username",
         "KERRY_TJ_PASSWORD": "your_password"
@@ -138,20 +133,20 @@ uv run --env-file .env mcp-kerry-tj
 
 | 變數 | 效果 |
 |---|---|
-| `KERRY_TJ_USERNAME` | tracing 與 EDI 呼叫使用的 HTTP Basic Auth 帳號。 |
-| `KERRY_TJ_PASSWORD` | tracing 與 EDI 呼叫使用的 HTTP Basic Auth 密碼。 |
-| `KERRY_TJ_TRACING_BASE_URL` | 自訂 tracing API host。預設 `https://KerryTracingEDI.kerrytj.com`。 |
-| `KERRY_TJ_EDI_BASE_URL` | 自訂 EDI base URL。預設 `https://api.kerrytj.com/EDIEntrance`。 |
-| `KERRY_TJ_TEST_BLN` | `scripts/auth/test_connection.py` 使用的測試 BLN。 |
+| `KERRY_TJ_USERNAME` | 貨態追蹤與 EDI 呼叫使用的 HTTP Basic Auth 帳號。 |
+| `KERRY_TJ_PASSWORD` | 貨態追蹤與 EDI 呼叫使用的 HTTP Basic Auth 密碼。 |
+| `KERRY_TJ_TRACING_BASE_URL` | 覆寫貨態追蹤 API 主機，預設為 `https://KerryTracingEDI.kerrytj.com`。 |
+| `KERRY_TJ_EDI_BASE_URL` | 覆寫 EDI base URL，預設為 `https://api.kerrytj.com/EDIEntrance`。 |
+| `KERRY_TJ_TEST_BLN` | 想以特定測試單號探測時，`scripts/auth/test_connection.py` 所使用的 BLN。 |
 
-MCP server 是由 client（Claude Desktop、Claude Code、Cursor）啟動的，不是從你的 shell 啟動——所以在 `~/.zshrc`、`~/.bashrc` 裡 export 變數**不會**傳到 server。必須在 client 設定檔的 `env` 區塊設：
+MCP 伺服器是由 MCP client（Claude Desktop、Claude Code、Cursor）啟動，而不是由你的 shell 啟動；在 `~/.zshrc` 或 `~/.bashrc` 中 export 的變數**不會**傳給伺服器。請把變數放進 client 設定的 `env` 區塊：
 
 ```json
 {
   "mcpServers": {
     "kerry-tj": {
       "command": "uvx",
-      "args": ["mcp-kerry-tj"],
+      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git", "mcp-kerry-tj"],
       "env": {
         "KERRY_TJ_USERNAME": "your_username",
         "KERRY_TJ_PASSWORD": "your_password"
@@ -161,7 +156,14 @@ MCP server 是由 client（Claude Desktop、Claude Code、Cursor）啟動的，�
 }
 ```
 
-依你用的 client 把上面的 `env` 加到對應設定檔（`claude_desktop_config.json`、`.mcp.json` 或 `~/.cursor/mcp.json`）。改完後重啟 client 才會生效。
+請套用到你使用的 client 設定檔（`claude_desktop_config.json`、`.mcp.json` 或 `~/.cursor/mcp.json`），修改後重新啟動 client。
+
+## 工具（2）
+
+| 工具 | 說明 |
+|---|---|
+| `trace_bln_list` | 將 `[{"BLN": "..."}, ...]` POST 到嘉里大榮的 `BLNListTracing` 端點。成功時回傳解析後的 JSON；驗證失敗或其他錯誤時，回傳結構化的 HTTP 錯誤資訊（`status_code`、`body_text`、`response_headers`）。 |
+| `create_shipment_v2` | 將託運單物件組成的 JSON 陣列 POST 到嘉里大榮 EDI 的 `V2/Shipment` 端點。呼叫端必須提供符合與嘉里大榮約定欄位的資料結構。 |
 
 ## 工具使用範例
 
