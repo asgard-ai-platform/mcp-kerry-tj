@@ -29,8 +29,6 @@ An MCP server for **Kerry TJ** logistics, exposing BLN tracing and EDI shipment 
 
 ### Install
 
-This package is not yet published on PyPI, so the commands below install directly from GitHub.
-
 **Requirements**
 
 - Python `3.10+`
@@ -40,15 +38,15 @@ This package is not yet published on PyPI, so the commands below install directl
 #### Option 1 — `uvx` (no install, runs on demand)
 
 ```bash
-uvx --from git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git mcp-kerry-tj
+uvx mcp-kerry-tj
 ```
 
 #### Option 2 — `pip` / `uv pip`
 
 ```bash
-pip install git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git
+pip install mcp-kerry-tj
 # or
-uv pip install git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git
+uv pip install mcp-kerry-tj
 ```
 
 After install, the `mcp-kerry-tj` console script is available.
@@ -98,7 +96,7 @@ or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
   "mcpServers": {
     "kerry-tj": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git", "mcp-kerry-tj"],
+      "args": ["mcp-kerry-tj"],
       "env": {
         "KERRY_TJ_USERNAME": "your_username",
         "KERRY_TJ_PASSWORD": "your_password",
@@ -119,7 +117,7 @@ or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
   "mcpServers": {
     "kerry-tj": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git", "mcp-kerry-tj"],
+      "args": ["mcp-kerry-tj"],
       "env": {
         "KERRY_TJ_USERNAME": "your_username",
         "KERRY_TJ_PASSWORD": "your_password"
@@ -146,7 +144,7 @@ MCP servers are launched by the MCP client (Claude Desktop, Claude Code, Cursor)
   "mcpServers": {
     "kerry-tj": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git", "mcp-kerry-tj"],
+      "args": ["mcp-kerry-tj"],
       "env": {
         "KERRY_TJ_USERNAME": "your_username",
         "KERRY_TJ_PASSWORD": "your_password"

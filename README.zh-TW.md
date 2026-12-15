@@ -29,8 +29,6 @@
 
 ### 安裝
 
-本套件尚未發布到 PyPI，以下指令皆直接由 GitHub 安裝。
-
 **環境需求**
 
 - Python `3.10+`
@@ -40,15 +38,15 @@
 #### 方式 1 — `uvx`（不安裝，按需執行）
 
 ```bash
-uvx --from git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git mcp-kerry-tj
+uvx mcp-kerry-tj
 ```
 
 #### 方式 2 — `pip` / `uv pip`
 
 ```bash
-pip install git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git
+pip install mcp-kerry-tj
 # or
-uv pip install git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git
+uv pip install mcp-kerry-tj
 ```
 
 安裝後即可使用 `mcp-kerry-tj` 指令。
@@ -98,7 +96,7 @@ uv run --env-file .env mcp-kerry-tj
   "mcpServers": {
     "kerry-tj": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git", "mcp-kerry-tj"],
+      "args": ["mcp-kerry-tj"],
       "env": {
         "KERRY_TJ_USERNAME": "your_username",
         "KERRY_TJ_PASSWORD": "your_password",
@@ -119,7 +117,7 @@ uv run --env-file .env mcp-kerry-tj
   "mcpServers": {
     "kerry-tj": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git", "mcp-kerry-tj"],
+      "args": ["mcp-kerry-tj"],
       "env": {
         "KERRY_TJ_USERNAME": "your_username",
         "KERRY_TJ_PASSWORD": "your_password"
@@ -146,7 +144,7 @@ MCP 伺服器是由 MCP client（Claude Desktop、Claude Code、Cursor）啟動�
   "mcpServers": {
     "kerry-tj": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-kerry-tj.git", "mcp-kerry-tj"],
+      "args": ["mcp-kerry-tj"],
       "env": {
         "KERRY_TJ_USERNAME": "your_username",
         "KERRY_TJ_PASSWORD": "your_password"
